@@ -1,14 +1,11 @@
 /**
- * Polymarket cash, positions, CLOB collateral, and CoinDCX balances.
+ * Binance, Polymarket cash/positions/CLOB collateral.
  *   node check-balance.js
  */
 
 const crypto = require("crypto");
 const https = require("https");
-
-const COINDCX_BASE_URL = "https://api.coindcx.com";
-const COINDCX_API_KEY = "6abb003b5b65cfbf74390df7a7fad1cf267f39ed31eaec7f";
-const COINDCX_API_SECRET = "059253ebc629aec2be2709734482e0e47d1dc6af8658a45a9c94563888962fb7";
+const { printBinance } = require("./check-binance");
 
 const PM_API_KEY = "019c2e94-4d1c-7180-9d60-27477530440b";
 const PM_API_SECRET = "nFkvcD2cX1z-UI5SyRIKNUBS6wglh6kh73TtYbA1GqU=";
@@ -206,119 +203,6 @@ function printPositions(rows) {
   console.log("  marked position sum $" + money(marked));
 }
 
-async function coindcxSignedPost(path, extra) {
-  const body = Object.assign({ timestamp: Date.now() }, extra || {});
-  const payload = JSON.stringify(body);
-  const signature = crypto.createHmac("sha256", COINDCX_API_SECRET).update(payload).digest("hex");
-  const res = await httpsRequest(COINDCX_BASE_URL + path, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      "X-AUTH-APIKEY": COINDCX_API_KEY,
-      "X-AUTH-SIGNATURE": signature,
-    },
-    body: payload,
-  });
-  let json;
-  try {
-    json = JSON.parse(res.text);
-  } catch {
-    json = res.text;
-  }
-  if (res.status < 200 || res.status >= 300) {
-    const detail = typeof json === "string" ? json : JSON.stringify(json);
-    throw new Error(res.status + " " + detail);
-  }
-  return json;
-}
-
-function coindcxQuoteInr(currency, total, tickers) {
-  const symbol = String(currency || "").toUpperCase();
-  if (symbol === "INR") return Number(total);
-  const direct = tickers[symbol + "INR"];
-  if (Number.isFinite(direct)) return Number(total) * direct;
-  const usdtInr = tickers.USDTINR;
-  const usdt = tickers[symbol + "USDT"];
-  if (Number.isFinite(usdt) && Number.isFinite(usdtInr)) return Number(total) * usdt * usdtInr;
-  return null;
-}
-
-async function printCoinDcx() {
-  console.log("\nCoinDCX  " + COINDCX_BASE_URL);
-  try {
-    const info = await coindcxSignedPost("/exchange/v1/users/info");
-    const name = info && (info.coindcx_id || info.id || info.email);
-    const status = info && (info.status || info.kyc_status);
-    if (name || status) console.log("  account  " + [name, status].filter(Boolean).join("  "));
-  } catch (err) {
-    console.log("  user info failed: " + err.message);
-  }
-
-  let balances;
-  try {
-    balances = await coindcxSignedPost("/exchange/v1/users/balances");
-  } catch (err) {
-    console.log("  balances failed: " + err.message);
-    return;
-  }
-  if (!Array.isArray(balances)) {
-    console.log("  unexpected balances response: " + JSON.stringify(balances));
-    return;
-  }
-
-  const tickers = Object.create(null);
-  try {
-    const rows = await getJson(COINDCX_BASE_URL + "/exchange/ticker");
-    if (Array.isArray(rows)) {
-      for (const row of rows) {
-        const market = String(row.market || "").toUpperCase();
-        if (market) tickers[market] = Number(row.last_price);
-      }
-    }
-  } catch (err) {
-    console.log("  ticker failed: " + err.message);
-  }
-
-  const held = balances
-    .map((row) => {
-      const free = Number(row.balance) || 0;
-      const locked = Number(row.locked_balance) || 0;
-      return {
-        currency: row.currency,
-        free: free,
-        locked: locked,
-        total: free + locked,
-        inr: coindcxQuoteInr(row.currency, free + locked, tickers),
-      };
-    })
-    .filter((row) => row.total > 0)
-    .sort((a, b) => (b.inr == null ? -1 : b.inr) - (a.inr == null ? -1 : a.inr));
-
-  console.log("  non-zero assets  " + held.length + " / " + balances.length);
-  if (!held.length) {
-    console.log("  no balances");
-    return;
-  }
-
-  let inrSum = 0;
-  let missing = 0;
-  for (const row of held) {
-    if (row.inr == null) missing += 1;
-    else inrSum += row.inr;
-    console.log(
-      "  " + String(row.currency).padEnd(10) +
-      "  total " + money(row.total) +
-      "  free " + money(row.free) +
-      "  locked " + money(row.locked) +
-      "  ~ " + (row.inr == null ? "n/a" : "₹" + money(row.inr))
-    );
-  }
-  console.log(
-    "  marked INR sum  ₹" + money(inrSum) +
-    (missing ? "  (" + missing + " assets without ticker)" : "")
-  );
-}
-
 function printCash(cash) {
   const parts = [];
   for (const symbol of Object.keys(cash)) parts.push(symbol + " " + cash[symbol]);
@@ -392,7 +276,7 @@ async function main() {
     ["signer", PM_ACCOUNT_ADDRESS],
   ];
 
-  await printCoinDcx();
+  await printBinance();
 
   await printChain("Arbitrum", ARB_RPC, arbWallets, arbUsdc, "ETH");
   await printChain("HyperEVM", HL_EVM_RPC, hlWallets, hlUsdc, "HYPE");
