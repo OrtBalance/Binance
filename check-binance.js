@@ -6,10 +6,13 @@
 const crypto = require("crypto");
 const https = require("https");
 
-const BINANCE_API_KEY = process.env.BINANCE_API_KEY || "ZsAWR9TLkeRbPK44AaiypciGtoj6EqyQ83viZjGw9gCebkvA0Nk6NeancDmdOBsw";
-const BINANCE_SECRET_KEY = process.env.BINANCE_SECRET_KEY || "YUlNXey6sBXiVh9l92cVfm8FiKx5E9Y5wwbc3NxF9WZXqDYWwZVSQqr2L2am92zX";
+const BINANCE_API_KEY = process.env.BINANCE_API_KEY || "Po1kH3VgKFcf1zdXpBRIN0zW772cLTnWZJKQi2mfWuFrJJ6ameTIXXYyCWghqCmj";
+const BINANCE_SECRET_KEY = process.env.BINANCE_SECRET_KEY || "ow7FMZKrTtCaqbl1JFUnwzA4lzXjxH5QiDOwNyT8MIDprTQQ48QszPsOQwJJeXA8";
 const BINANCE_SPOT = process.env.BINANCE_SPOT_URL || "https://api.binance.com";
 const BINANCE_FUTURES = process.env.BINANCE_FUTURES_URL || "https://fapi.binance.com";
+
+// BINANCE_API_KEY=Po1kH3VgKFcf1zdXpBRIN0zW772cLTnWZJKQi2mfWuFrJJ6ameTIXXYyCWghqCmj
+// BINANCE_API_SECRET=ow7FMZKrTtCaqbl1JFUnwzA4lzXjxH5QiDOwNyT8MIDprTQQ48QszPsOQwJJeXA8
 
 const STABLES = { USDT: 1, USDC: 1, FDUSD: 1, BUSD: 1, TUSD: 1, DAI: 1 };
 
